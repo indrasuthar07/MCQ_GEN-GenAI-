@@ -4,24 +4,40 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mcqgenerator"
-version = "0.0.1"
-description = "Gen-AI MCQ generator (Streamlit + OpenAI + LangChain)"
+version = "1.0.0"
+description = "Source-grounded study quizzes with Streamlit, LangChain and OpenAI"
 readme = "README.md"
-requires-python = ">=3.8"
-authors = [{ name = "Indra suthar", email = "indrasuthar14@gmail.com" }]
+requires-python = ">=3.11"
+authors = [{ name = "Indra Suthar" }]
 dependencies = [
-    "openai>=1.0",
-    "python-dotenv",
-    "langchain-core>=0.2.38,<0.3",
-    "langchain-openai>=0.1.20,<0.2",
-    "langchain-community>=0.2.12,<0.3",
-    "streamlit",
-    "PyPDF2",
-    "pandas",
+    "openai>=2.0,<3",
+    "python-dotenv>=1.0,<2",
+    "langchain-core>=1.0,<2",
+    "langchain-openai>=1.0,<2",
+    "streamlit>=1.40,<2",
+    "pypdf>=6,<7",
+    "pydantic>=2.10,<3",
 ]
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<10", "pytest-cov>=6,<8", "ruff>=0.11,<1", "build>=1.2,<2"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
 
 [tool.setuptools.package-dir]
 "" = "src"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+include = ["mcqgenerator*"]
+
+[tool.setuptools.package-data]
+mcqgenerator = ["data/*.json", "data/*.txt"]

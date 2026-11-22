@@ -1,0 +1,64 @@
+{
+  "questions": [
+    {
+      "question": "What are the basic units of life?",
+      "options": {
+        "a": "Cells",
+        "b": "Organs",
+        "c": "Ecosystems",
+        "d": "Populations"
+      },
+      "correct": "a",
+      "explanation": "Cells form the basic structural and functional units of living organisms.",
+      "source_quote": "Cells are the basic units of life."
+    },
+    {
+      "question": "What carries hereditary information from parents to offspring?",
+      "options": {
+        "a": "Sunlight",
+        "b": "Genes",
+        "c": "Nutrients",
+        "d": "Experiments"
+      },
+      "correct": "b",
+      "explanation": "Genes pass hereditary information between generations.",
+      "source_quote": "Genes carry hereditary information from parents to offspring."
+    },
+    {
+      "question": "Which process regulates an organism’s internal environment?",
+      "options": {
+        "a": "Evolution",
+        "b": "Decomposition",
+        "c": "Homeostasis",
+        "d": "Photosynthesis"
+      },
+      "correct": "c",
+      "explanation": "Homeostasis maintains internal conditions.",
+      "source_quote": "Homeostasis is the regulation of an organism's internal environment."
+    },
+    {
+      "question": "How do plants use sunlight to make sugars?",
+      "options": {
+        "a": "Through decomposition",
+        "b": "Through homeostasis",
+        "c": "Through inheritance",
+        "d": "Through photosynthesis"
+      },
+      "correct": "d",
+      "explanation": "Photosynthesis uses sunlight to make sugars.",
+      "source_quote": "Plants use sunlight to make sugars through photosynthesis."
+    },
+    {
+      "question": "What role do decomposers play in an ecosystem?",
+      "options": {
+        "a": "Recycling nutrients from dead organisms",
+        "b": "Passing genes to plants",
+        "c": "Regulating all organisms’ temperatures",
+        "d": "Producing sunlight"
+      },
+      "correct": "a",
+      "explanation": "Decomposers break down dead organisms and return nutrients to the ecosystem.",
+      "source_quote": "In an ecosystem, decomposers break down dead organisms and recycle nutrients."
+    }
+  ]
+}
