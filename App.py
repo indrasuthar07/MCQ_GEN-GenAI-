@@ -1,173 +1,184 @@
-import json
+"""Streamlit entry point. Run with: python -m streamlit run App.py."""
+
 import os
+from pathlib import Path
 
 import streamlit as st
 from dotenv import load_dotenv
+from pydantic import ValidationError
 
-load_dotenv()
+from mcqgenerator.demo import load_demo
+from mcqgenerator.MCQGenerator import GenerationError, generate_quiz
+from mcqgenerator.models import GenerationRequest, score_quiz
+from mcqgenerator.utils import quiz_csv, read_file
 
-try:
-    from langchain_community.callbacks import get_openai_callback
-except ImportError:  # pragma: no cover
-    get_openai_callback = None
+load_dotenv(Path(__file__).with_name(".env"))
+st.set_page_config(page_title="MCQ Studio | Study from your notes", page_icon="📖", layout="wide")
 
-from src.mcqgenerator.MCQGenerator import generate_evaluate_chain
-from src.mcqgenerator.utils import read_file
 
-st.set_page_config(page_title="MCQ Generator & Quiz", layout="wide")
+def reset_attempt():
+    for key in list(st.session_state):
+        if key.startswith("answer_"):
+            del st.session_state[key]
+    st.session_state.answers = {}
+    st.session_state.submitted = False
 
-st.title("MCQ Generator & Quiz")
-st.caption("Upload study material (PDF or TXT) and generate multiple-choice questions with an OpenAI model.")
 
-uploaded_file = st.file_uploader("Upload a PDF or Text file", type=["pdf", "txt"])
+def set_quiz(quiz, source, label):
+    reset_attempt()
+    st.session_state.quiz = quiz
+    st.session_state.source = source
+    st.session_state.quiz_label = label
 
-number_of_questions = st.number_input("Number of Questions", min_value=1, max_value=100, value=5)
-subject = st.text_input("Subject", "General")
-tone = st.selectbox("Tone", ["Simple", "Formal", "Casual"])
 
-if "quiz_data" not in st.session_state:
-    st.session_state.quiz_data = None
-if "user_answers" not in st.session_state:
-    st.session_state.user_answers = {}
-if "quiz_submitted" not in st.session_state:
-    st.session_state.quiz_submitted = False
-if "last_review" not in st.session_state:
-    st.session_state.last_review = None
+for key, value in {
+    "quiz": None,
+    "answers": {},
+    "submitted": False,
+    "source": "",
+    "quiz_label": "",
+}.items():
+    st.session_state.setdefault(key, value)
 
-if not os.getenv("OPENAI_API_KEY", "").strip():
-    st.warning("Set **OPENAI_API_KEY** in a `.env` file in this folder (or in your environment) before generating MCQs.")
+with st.sidebar:
+    st.title("MCQ Studio")
+    st.caption("Turn reading into practice.")
+    st.divider()
+    st.markdown("**Try it first**")
+    st.write("Explore a five-question biology quiz without an API key.")
+    if st.button("Load demo quiz", use_container_width=True):
+        quiz, source = load_demo()
+        set_quiz(quiz, source, "Biology · prewritten demo")
+    st.caption("The demo is a saved example, not a live AI response.")
+    st.divider()
+    st.markdown("**Document limits**")
+    st.caption("PDF or UTF-8 TXT · 5 MB · 50 PDF pages · 30,000 characters")
+    st.caption("Scanned PDFs require OCR before upload.")
 
-if st.button("Generate MCQs"):
-    if uploaded_file is None:
-        st.error("Please upload a valid file.")
-    else:
-        try:
-            text = read_file(uploaded_file)
-        except (RuntimeError, ValueError) as e:
-            st.error(str(e))
-            text = None
+st.title("Make your notes a practice quiz")
+st.write(
+    "Upload a reading, choose your level, and test what you remember. Review each answer with an explanation and a quote from your notes."
+)
 
-        if text is not None:
-            if len(text.strip()) < 50:
-                st.error("The uploaded content is too short. Add more text or a longer document.")
-            else:
-                response_json_template = {
-                    "1": {
-                        "mcq": "multiple choice question",
-                        "options": {
-                            "a": "choice here",
-                            "b": "choice here",
-                            "c": "choice here",
-                            "d": "choice here",
-                        },
-                        "correct": "a",
-                    },
-                }
-
-                payload = {
-                    "text": text,
-                    "number": int(number_of_questions),
-                    "subject": subject,
-                    "tone": tone,
-                    "response_json": json.dumps(response_json_template),
-                }
-
-                try:
-                    if get_openai_callback is not None:
-                        with get_openai_callback() as cb:
-                            response = generate_evaluate_chain(payload)
-                        st.caption(
-                            f"Tokens — prompt: {cb.prompt_tokens}, completion: {cb.completion_tokens}, "
-                            f"total: {cb.total_tokens}, cost (USD): ${cb.total_cost:.4f}"
-                        )
-                    else:
-                        response = generate_evaluate_chain(payload)
-                except ValueError as e:
-                    st.error(str(e))
-                    response = None
-                except Exception as e:
-                    st.error(f"Generation failed: {e}")
-                    response = None
-
-                if response:
-                    try:
-                        quiz = json.loads(response["quiz"])
-                    except json.JSONDecodeError as e:
-                        st.error(f"Model returned invalid JSON: {e}")
-                        quiz = None
-
-                    if quiz:
-                        st.session_state.quiz_data = quiz
-                        st.session_state.user_answers = {}
-                        st.session_state.quiz_submitted = False
-                        st.session_state.last_review = response.get("review")
-                        st.success("MCQs generated successfully! Scroll down to take the quiz.")
-                        if st.session_state.last_review:
-                            with st.expander("Quiz review (complexity / tone notes)"):
-                                st.write(st.session_state.last_review)
-
-if st.session_state.quiz_data:
-    st.markdown("---")
-    st.header("Take the Quiz")
-
-    with st.form("quiz_form"):
-        for question_num, question_data in st.session_state.quiz_data.items():
-            st.markdown(f"**Question {question_num}:** {question_data['mcq']}")
-            options = list(question_data["options"].keys())
-            st.radio(
-                "Select an answer",
-                options,
-                key=f"q{question_num}",
-                format_func=lambda x, qd=question_data: f"{x}: {qd['options'][x]}",
-                index=None,
-                label_visibility="collapsed",
+with st.expander("Create a quiz", expanded=st.session_state.quiz is None):
+    st.info(
+        "Live generation sends extracted document text to OpenAI and may incur API charges. Only upload material you are comfortable sharing with the provider."
+    )
+    with st.form("generation_form"):
+        uploaded = st.file_uploader("Study material", type=["pdf", "txt"])
+        left, right = st.columns(2)
+        subject = left.text_input("Subject", value="General", max_chars=100)
+        number = right.number_input("Questions", min_value=1, max_value=20, value=5)
+        difficulty = left.selectbox("Difficulty", ["Easy", "Medium", "Hard"], index=1)
+        tone = right.selectbox("Tone", ["Simple", "Formal", "Casual"])
+        has_key = bool(os.getenv("OPENAI_API_KEY", "").strip())
+        if not has_key:
+            st.caption(
+                "To generate your own quiz, set OPENAI_API_KEY in .env. The demo works without it."
             )
-
-        submitted = st.form_submit_button("Submit Quiz")
-
-        if submitted:
-            for question_num in st.session_state.quiz_data:
-                st.session_state.user_answers[question_num] = st.session_state.get(f"q{question_num}")
-            st.session_state.quiz_submitted = True
-
-if st.session_state.quiz_submitted and st.session_state.quiz_data:
-    st.markdown("---")
-    st.header("Quiz Results")
-
-    correct_count = 0
-    total_questions = len(st.session_state.quiz_data)
-
-    for question_num, question_data in st.session_state.quiz_data.items():
-        user_answer = st.session_state.user_answers.get(question_num)
-        correct_answer = str(question_data["correct"]).strip().lower()
-
-        st.markdown(f"**Question {question_num}:** {question_data['mcq']}")
-
-        if user_answer is None:
-            st.warning("No answer selected for this question.")
-        elif str(user_answer).strip().lower() == correct_answer:
-            st.success(f"Your answer: {user_answer} — correct.")
-            correct_count += 1
+        generate = st.form_submit_button("Generate quiz", type="primary", disabled=not has_key)
+    if generate:
+        if uploaded is None:
+            st.error("Choose a PDF or TXT file first.")
         else:
-            st.error(f"Your answer: {user_answer} — incorrect. Correct answer: {correct_answer}")
+            try:
+                source = read_file(uploaded)
+                request = GenerationRequest(
+                    text=source,
+                    number=int(number),
+                    subject=subject,
+                    difficulty=difficulty,
+                    tone=tone,
+                )
+                with st.spinner("Reading your material and checking the questions…"):
+                    quiz = generate_quiz(request)
+                set_quiz(
+                    quiz, source, f"{subject} · {difficulty} · {len(quiz.questions)} questions"
+                )
+                st.success("Your quiz is ready.")
+            except ValidationError:
+                st.error(
+                    "Enter a subject and provide between 100 and 30,000 characters of source text."
+                )
+            except (ValueError, GenerationError) as exc:
+                st.error(str(exc))
 
-        options_text = ""
-        for option, option_text in question_data["options"].items():
-            if str(option).strip().lower() == correct_answer:
-                options_text += f"**{option}: {option_text}** ✓  \n"
-            else:
-                options_text += f"{option}: {option_text}  \n"
+quiz = st.session_state.quiz
+if quiz is None:
+    st.subheader("A short path from reading to recall")
+    a, b, c = st.columns(3)
+    a.markdown("**1. Bring your material**\n\nUse a text-based PDF or a plain-text set of notes.")
+    b.markdown(
+        "**2. Take the quiz**\n\nChoose one answer per question. You can leave questions unanswered."
+    )
+    c.markdown(
+        "**3. Check your reasoning**\n\nReview explanations, revisit the source and try again."
+    )
+else:
+    st.divider()
+    st.subheader(st.session_state.quiz_label)
+    st.caption(
+        "AI-generated answers can be wrong. Source quotes help you check them; they do not guarantee correctness."
+    )
+    with st.expander("Read the source material"):
+        st.text(st.session_state.source)
+    if not st.session_state.submitted:
+        with st.form("quiz_form"):
+            for i, question in enumerate(quiz.questions):
+                st.markdown(f"**{i + 1}. {question.question}**")
+                choices = question.options.model_dump()
+                st.radio(
+                    f"Answer to question {i + 1}",
+                    list(choices),
+                    index=None,
+                    key=f"answer_{i}",
+                    label_visibility="collapsed",
+                    format_func=lambda key, choices=choices: f"{key.upper()}. {choices[key]}",
+                )
+            submit = st.form_submit_button("Check answers", type="primary")
+        if submit:
+            st.session_state.answers = {
+                i: st.session_state.get(f"answer_{i}") for i in range(len(quiz.questions))
+            }
+            st.session_state.submitted = True
+            st.rerun()
+    else:
+        score = score_quiz(quiz, st.session_state.answers)
+        st.subheader("Your results")
+        cols = st.columns(4)
+        for col, label, value in zip(
+            cols,
+            ["Score", "Correct", "Incorrect", "Unanswered"],
+            [f"{score.percentage:.0f}%", score.correct, score.incorrect, score.unanswered],
+        ):
+            col.metric(label, value)
+        for i, question in enumerate(quiz.questions):
+            with st.container(border=True):
+                st.markdown(f"**{i + 1}. {question.question}**")
+                answer = st.session_state.answers.get(i)
+                choices = question.options.model_dump()
+                if answer is None:
+                    st.warning("Unanswered")
+                elif answer == question.correct:
+                    st.success(f"Correct: {answer.upper()}. {choices[answer]}")
+                else:
+                    st.error(f"Your answer: {answer.upper()}. {choices[answer]}")
+                st.write(f"Correct answer: {question.correct.upper()}. {choices[question.correct]}")
+                st.write(question.explanation)
+                st.caption("Supporting quote")
+                st.text(question.source_quote)
+        st.button("Try again", on_click=reset_attempt)
+    with st.expander("Download quiz and answer key"):
+        st.caption("Both exports include correct answers, explanations and supporting quotes.")
+        a, b = st.columns(2)
+        a.download_button(
+            "Download JSON", quiz.model_dump_json(indent=2), "quiz.json", "application/json"
+        )
+        b.download_button(
+            "Download CSV", quiz_csv(quiz).encode("utf-8-sig"), "quiz.csv", "text/csv"
+        )
 
-        st.markdown(options_text)
-        st.markdown("---")
-
-    st.header(f"Final Score: {correct_count}/{total_questions}")
-    st.metric("Correct Answers", correct_count)
-    st.metric("Wrong Answers", total_questions - correct_count)
-    pct = (correct_count / total_questions * 100) if total_questions else 0.0
-    st.metric("Percentage", f"{pct:.1f}%")
-
-    if st.button("Take Quiz Again"):
-        st.session_state.quiz_submitted = False
-        st.session_state.user_answers = {}
-        st.rerun()
+st.divider()
+st.caption(
+    "Built for personal study. Quizzes live in this browser session; download a copy to keep them."
+)
