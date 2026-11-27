@@ -2,6 +2,7 @@
 
 import os
 import time
+from importlib.resources import files
 from pathlib import Path
 from uuid import uuid4
 
@@ -18,6 +19,12 @@ from mcqgenerator.utils import quiz_csv, read_file
 
 load_dotenv(Path(__file__).with_name(".env"))
 st.set_page_config(page_title="MCQ Studio | Study from your notes", page_icon="📖", layout="wide")
+st.markdown(
+    "<style>"
+    + files("mcqgenerator").joinpath("assets/style.css").read_text(encoding="utf-8")
+    + "</style>",
+    unsafe_allow_html=True,
+)
 
 
 def reset_attempt():
@@ -76,18 +83,15 @@ def persist_attempt():
 
 with st.sidebar:
     st.title("MCQ Studio")
-    st.caption("Turn reading into practice.")
+    st.caption("A quieter place to study.")
     st.divider()
-    st.markdown("**Try it first**")
-    st.write("Explore a five-question biology quiz without an API key.")
-    if st.button("Load demo quiz", use_container_width=True):
+    st.markdown("**Start with a sample**")
+    if st.button("Load demo quiz", use_container_width=True, type="primary"):
         quiz, source = load_demo()
         set_quiz(quiz, source, "Biology · prewritten demo")
-    st.caption("The demo is a saved example, not a live AI response.")
-    st.divider()
-    st.markdown("**Document limits**")
-    st.caption("PDF or UTF-8 TXT · 5 MB · 50 PDF pages · 30,000 characters")
-    st.caption("Scanned PDFs require OCR before upload.")
+    st.caption(
+        "5 biology questions · No API key needed\n\nPrewritten sample, not a live AI response."
+    )
     st.divider()
     with st.expander("My library"):
         st.caption(
@@ -128,17 +132,23 @@ with st.sidebar:
                     st.error(str(exc))
 
 
-st.title("Make your notes a practice quiz")
-st.write(
-    "Upload a reading, choose your level, and test what you remember. Review each answer with an explanation and a quote from your notes."
-)
+st.caption("MCQ STUDIO / PERSONAL STUDY")
+if st.session_state.quiz is None:
+    st.title("From notes to practice.")
+    st.write("Bring your notes. Take a quiz. Revisit what you missed.")
+elif st.session_state.submitted:
+    st.title("Review your answers.")
+    st.write("Check your reasoning, then give the tricky questions another try.")
+else:
+    st.title("Your practice quiz.")
+    st.write("Take your time. Choose one answer for each question.")
 
 with st.expander("Create a quiz", expanded=st.session_state.quiz is None):
-    st.info(
-        "Live generation sends extracted document text to OpenAI and may incur API charges. Only upload material you are comfortable sharing with the provider."
+    st.caption(
+        "Generation sends your notes to OpenAI and uses your API credit. Share only material you’re comfortable sending."
     )
     input_mode = st.selectbox("Source format", ["Upload file", "Paste notes"])
-    with st.form("generation_form"):
+    with st.form("generation_form", border=False):
         uploaded = None
         pasted = ""
         if input_mode == "Upload file":
@@ -150,6 +160,9 @@ with st.expander("Create a quiz", expanded=st.session_state.quiz is None):
                 max_chars=30000,
                 placeholder="Paste at least 100 characters of study material…",
             )
+        st.caption(
+            "PDF or UTF-8 TXT · 5 MB · 50 pages · 30,000 characters. Scanned PDFs need OCR first."
+        )
         left, right = st.columns(2)
         subject = left.text_input("Subject", value="General", max_chars=100)
         number = right.number_input("Questions", min_value=1, max_value=20, value=5)
@@ -189,7 +202,7 @@ with st.expander("Create a quiz", expanded=st.session_state.quiz is None):
 
 quiz = st.session_state.quiz
 if quiz is None:
-    st.subheader("A short path from reading to recall")
+    st.subheader("How it works")
     a, b, c = st.columns(3)
     a.markdown("**1. Bring your material**\n\nUse a text-based PDF or a plain-text set of notes.")
     b.markdown(
@@ -202,7 +215,7 @@ else:
     st.divider()
     st.subheader(st.session_state.quiz_label)
     st.caption(
-        "AI-generated answers can be wrong. Source quotes help you check them; they do not guarantee correctness."
+        f"{len(quiz.questions)} questions · Explanations and source quotes included. Review AI answers before relying on them."
     )
     pack = StudyPack(title=st.session_state.quiz_label, source=st.session_state.source, quiz=quiz)
     toolbar = st.columns([1, 3])
@@ -216,7 +229,7 @@ else:
     toolbar[1].caption(
         "Saved in your local library. New attempts are recorded automatically."
         if st.session_state.library_id
-        else "Save explicitly to keep this quiz, source text and future attempt history on this computer."
+        else "Keep this quiz and your attempts on this computer. Saving is optional."
     )
     if st.session_state.full_pack:
         if st.button("Return to full quiz"):
@@ -229,18 +242,19 @@ else:
         )
         st.text(st.session_state.source)
     if not st.session_state.submitted:
-        with st.form("quiz_form"):
+        with st.form("quiz_form", border=False):
             for i, question in enumerate(quiz.questions):
-                st.markdown(f"**{i + 1}. {question.question}**")
-                choices = question.options.model_dump()
-                st.radio(
-                    f"Answer to question {i + 1}",
-                    list(choices),
-                    index=None,
-                    key=f"answer_{i}",
-                    label_visibility="collapsed",
-                    format_func=lambda key, choices=choices: f"{key.upper()}. {choices[key]}",
-                )
+                with st.container(border=True):
+                    st.markdown(f"**{i + 1}. {question.question}**")
+                    choices = question.options.model_dump()
+                    st.radio(
+                        f"Answer to question {i + 1}",
+                        list(choices),
+                        index=None,
+                        key=f"answer_{i}",
+                        label_visibility="collapsed",
+                        format_func=lambda key, choices=choices: f"{key.upper()}. {choices[key]}",
+                    )
             submit = st.form_submit_button("Check answers", type="primary")
         if submit:
             st.session_state.answers = {
@@ -263,6 +277,14 @@ else:
         st.caption(
             f"Completed in {st.session_state.elapsed // 60}m {st.session_state.elapsed % 60}s · Time includes pauses while the quiz is open."
         )
+        retry_col, focus_col = st.columns(2)
+        retry_col.button("Try again", on_click=reset_attempt)
+        focused = missed_quiz(quiz, st.session_state.answers)
+        if focus_col.button("Practice missed questions", disabled=focused is None):
+            original = st.session_state.full_pack or (pack, st.session_state.library_id)
+            set_quiz(focused, pack.source, "Focused practice")
+            st.session_state.full_pack = original
+            st.rerun()
         review_filter = st.selectbox(
             "Review questions",
             ["All questions", "Needs practice", "Correct answers"],
@@ -284,18 +306,13 @@ else:
                     st.success(f"Correct: {answer.upper()}. {choices[answer]}")
                 else:
                     st.error(f"Your answer: {answer.upper()}. {choices[answer]}")
-                st.write(f"Correct answer: {question.correct.upper()}. {choices[question.correct]}")
+                if answer != question.correct:
+                    st.write(
+                        f"Correct answer: {question.correct.upper()}. {choices[question.correct]}"
+                    )
                 st.write(question.explanation)
                 st.caption("Supporting quote")
                 st.text(question.source_quote)
-        retry_col, focus_col = st.columns(2)
-        retry_col.button("Try again", on_click=reset_attempt)
-        focused = missed_quiz(quiz, st.session_state.answers)
-        if focus_col.button("Practice missed questions", disabled=focused is None):
-            original = st.session_state.full_pack or (pack, st.session_state.library_id)
-            set_quiz(focused, pack.source, "Focused practice")
-            st.session_state.full_pack = original
-            st.rerun()
     if st.session_state.persistence_error:
         st.warning(st.session_state.persistence_error)
         st.button("Retry saving attempt", on_click=persist_attempt)

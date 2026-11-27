@@ -40,4 +40,4 @@ where = ["src"]
 include = ["mcqgenerator*"]
 
 [tool.setuptools.package-data]
-mcqgenerator = ["data/*.json", "data/*.txt"]
+mcqgenerator = ["data/*.json", "data/*.txt", "assets/*.css"]

@@ -1,0 +1,20 @@
+/* Static presentation only. User content is never inserted into this stylesheet. */
+.stApp { background: #fafbf9; }
+[data-testid="stMainBlockContainer"] { max-width: 1100px; padding-top: 2.6rem; padding-bottom: 3rem; }
+[data-testid="stSidebar"] { background: #f0f3ef; border-right: 1px solid #e0e5de; }
+[data-testid="stSidebar"] h1 { font-size: 1.5rem; letter-spacing: -.04em; }
+h1 { font-weight: 650; letter-spacing: -.045em; line-height: 1.15; }
+h3 { letter-spacing: -.025em; }
+[data-testid="stCaptionContainer"] { color: #526159; }
+[data-testid="stVerticalBlockBorderWrapper"] { border-radius: 14px; }
+[data-testid="stForm"] { padding: 0; }
+[data-testid="stMetric"] { background: #f0f3ef; padding: 16px 20px; border-radius: 12px; }
+[data-testid="stMetricValue"] { font-size: 2rem; }
+[data-testid="stButton"] button, [data-testid="stDownloadButton"] button { border-radius: 9px; min-height: 2.5rem; }
+[data-testid="stExpander"] { background: #fff; border-radius: 12px; }
+[data-testid="stRadio"] label { padding-top: 3px; padding-bottom: 3px; }
+@media (max-width: 640px) {
+  [data-testid="stMainBlockContainer"] { padding: 1.5rem 1rem; }
+  h1 { font-size: 2rem; }
+  [data-testid="stMetric"] { padding: 12px; }
+}
