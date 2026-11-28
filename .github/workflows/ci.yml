@@ -17,5 +17,5 @@ jobs:
       - run: python -m pip install -e ".[dev]"
       - run: ruff check .
       - run: ruff format --check .
-      - run: pytest --cov=mcqgenerator --cov-report=term-missing
+      - run: pytest --cov=mcqgenerator --cov-report=term-missing --cov-fail-under=90
       - run: python -m build

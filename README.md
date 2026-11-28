@@ -1,18 +1,34 @@
 # MCQ Studio
 
-Turn PDF or text notes into a practice quiz, answer the questions, and review your mistakes against the source material.
+Turn PDF or text notes into a practice quiz, review your mistakes against the source material, and return to the questions you still need to learn.
 
 I built this project to make revision more active: instead of rereading a document, a student can generate questions from it and check what they remember. The app uses Streamlit for the interface, LangChain and OpenAI for generation, and Pydantic to validate the response before showing it.
 
 ## What it does
 
-- Reads text-based PDFs and UTF-8 text files.
+- Reads text-based PDFs and UTF-8 text files, or accepts pasted notes.
 - Generates 1–20 questions with a chosen subject, difficulty and tone.
 - Checks that every question has four distinct options, a valid answer key, an explanation and a supporting quote found in the source.
 - Scores an attempt with separate totals for correct, incorrect and unanswered questions.
 - Shows explanations and source quotes after submission, with a clean retry option.
 - Exports questions and answer keys as JSON or CSV.
 - Includes a prewritten biology demo that works without an API key or network connection after installation.
+
+- Saves quizzes and attempt history in a local SQLite library when you explicitly choose to save.
+- Builds focused practice sessions from incorrect and unanswered questions.
+- Imports and exports validated study packs containing a quiz and its source text.
+- Produces printable student worksheets and separate teacher answer keys.
+
+## A two-minute walkthrough
+
+1. Select **Load demo quiz**. No API key is needed.
+2. Answer a few questions and select **Check answers**. Review the score, explanations and quotes.
+3. Select **Practice missed questions** to focus on incorrect or unanswered questions. **Return to full quiz** restores the original set with fresh answers.
+4. Choose **Save to library** to keep the quiz. The current completed attempt, if any, and subsequent attempts are recorded automatically.
+5. Open **Attempt history** to compare scores and elapsed times. Saved quizzes remain available after restarting the app.
+6. Download a **study pack** to reopen elsewhere, or a **student worksheet** to print without answers.
+
+Generation needs an API key; practice, history, imports and exports work offline after installation.
 
 ## Run locally
 
@@ -66,7 +82,10 @@ LangChain → OpenAI structured output
 Pydantic schema + question count + duplicate + source quote checks
    │
    ▼
-Session quiz → scoring → explanations → JSON / CSV download
+Session quiz → scoring → explanations → focused practice
+   │
+   ├── Explicit save → SQLite library → attempt history
+   └── Study pack / CSV / JSON / printable worksheet
 ```
 
 Generation uses a single model request. Instructions are supplied as a system message; study material is supplied separately as untrusted content. The model must return the `Quiz` schema, and local checks reject malformed answers, repeated question text, a wrong question count or quotes absent from the document. A rejected response is not displayed as a valid quiz.
@@ -84,6 +103,8 @@ src/mcqgenerator/
     models.py                  Request/quiz schemas and scoring
     utils.py                   PDF/TXT extraction and CSV export
     demo.py                    Offline demo loader
+    library.py                 SQLite quiz and attempt persistence
+    study.py                   Study packs, focused practice and printable HTML
     data/                      Packaged demo quiz and source
     logger.py                  Optional console logging setup
 src/experiment/mcq.ipynb        Notebook using the same application modules
@@ -93,11 +114,6 @@ tests/                        Validation, extraction, API-boundary and UI tests
 ```
 
 The notebook runs its saved demo without an API request. Its final cell calls the model only when `RUN_LIVE = True`. Install Jupyter separately if you want to run it; Jupyter is not an application dependency.
-
-
-
-
-
 
 ## Technical references
 
