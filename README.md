@@ -4,6 +4,39 @@ Turn PDF or text notes into a practice quiz, review your mistakes against the so
 
 I built this project to make revision more active: instead of rereading a document, a student can generate questions from it and check what they remember. The app uses Streamlit for the interface, LangChain and OpenAI for generation, and Pydantic to validate the response before showing it.
 
+## See it in action
+
+No deployment or API key is needed to view this walkthrough. These are screenshots of the running app using its **prewritten biology demo**. They show the actual quiz, scoring and revision flow; they do not represent a live OpenAI generation.
+
+**Review your answers.** Each result includes your score, an explanation and a supporting quote from the notes. This example has three correct answers, one incorrect answer and one unanswered question.
+
+![Quiz results with a 60 percent score, answer explanations and supporting source quotes](docs/demo/03-results.jpg)
+
+<details>
+<summary><strong>View setup, quiz and focused-practice screens</strong></summary>
+
+### 1. Choose your material
+
+Upload a PDF or text file, or paste notes. Choose the subject, question count and difficulty. The sidebar demo works without an API key; generating new questions requires one.
+
+![Quiz setup with source upload, subject, question count, difficulty and tone](docs/demo/01-create.jpg)
+
+### 2. Take the quiz
+
+Questions appear in separate cards with four choices. Answers and explanations are shown after submission.
+
+![The biology demo quiz with question cards and answer choices](docs/demo/02-quiz.jpg)
+
+### 3. Revisit what you missed
+
+Focused practice keeps only incorrect and unanswered questions. In this example, the five-question quiz becomes a two-question revision session.
+
+![Focused practice with two questions and an option to return to the full quiz](docs/demo/04-focused-practice.jpg)
+
+</details>
+
+To try it yourself, follow [Run locally](#run-locally), then select **Load demo quiz**. No API key is needed for the sample, scoring, focused practice or downloads.
+
 ## What it does
 
 - Reads text-based PDFs and UTF-8 text files, or accepts pasted notes.
@@ -13,7 +46,6 @@ I built this project to make revision more active: instead of rereading a docume
 - Shows explanations and source quotes after submission, with a clean retry option.
 - Exports questions and answer keys as JSON or CSV.
 - Includes a prewritten biology demo that works without an API key or network connection after installation.
-
 - Saves quizzes and attempt history in a local SQLite library when you explicitly choose to save.
 - Builds focused practice sessions from incorrect and unanswered questions.
 - Imports and exports validated study packs containing a quiz and its source text.

@@ -1,3 +1,4 @@
 include App.py Data.txt .env.example requirements.txt
 recursive-include .streamlit *.toml
 recursive-include tests *.py
+recursive-include docs/demo *.jpg *.md
